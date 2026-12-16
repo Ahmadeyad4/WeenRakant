@@ -100,8 +100,18 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
         scroll.addView(root);
         setContentView(scroll);
 
-        if (!allowed()) requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
+        autoStatus.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { if (!"off".equals(mode())) askBackground(); }
+        });
+
+        List<String> ask = new ArrayList<String>();
+        if (!allowed()) {
+            ask.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            ask.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
+        if (Build.VERSION.SDK_INT >= 31 && !has("android.permission.BLUETOOTH_CONNECT"))
+            ask.add("android.permission.BLUETOOTH_CONNECT");
+        if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 1);
     }
 
     @Override protected void onResume() {
@@ -124,6 +134,13 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
         startGps();
         refresh();
         if (code == 2 && has("android.permission.BLUETOOTH_CONNECT")) chooseCar();
+        if (code == 1 && !"off".equals(mode())) askBackground();
+    }
+
+    private String mode() {
+        String m = prefs.getString("mode", null);
+        if (m != null) return m;
+        return prefs.getString("car", null) == null ? "auto" : "manual";
     }
 
     private boolean has(String permission) {
@@ -138,25 +155,26 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
 
     private void chooseCar() {
         BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        if (adapter == null || !adapter.isEnabled()) {
-            Toast.makeText(this, "شغّل البلوتوث أولاً", Toast.LENGTH_LONG).show();
-            return;
-        }
-        final List<BluetoothDevice> devices = new ArrayList<BluetoothDevice>(adapter.getBondedDevices());
-        if (devices.isEmpty()) {
-            Toast.makeText(this, "اربط الموبايل ببلوتوث السيارة أولاً", Toast.LENGTH_LONG).show();
-            return;
-        }
-        String[] names = new String[devices.size() + 1];
-        for (int i = 0; i < devices.size(); i++) names[i] = String.valueOf(devices.get(i).getName());
-        names[devices.size()] = "إيقاف الحفظ التلقائي";
-        new AlertDialog.Builder(this).setTitle("يا جهاز هو سيارتك؟")
+        final List<BluetoothDevice> devices = new ArrayList<BluetoothDevice>();
+        if (adapter != null && adapter.isEnabled()) devices.addAll(adapter.getBondedDevices());
+        final int n = devices.size();
+        String[] names = new String[n + 2];
+        names[0] = "تعرّف تلقائي على آخر سيارة اتصلت بيها";
+        for (int i = 0; i < n; i++) names[i + 1] = String.valueOf(devices.get(i).getName());
+        names[n + 1] = "إيقاف الحفظ التلقائي";
+        new AlertDialog.Builder(this).setTitle("الحفظ التلقائي")
                 .setItems(names, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int i) {
-                        if (i == devices.size()) prefs.edit().remove("car").remove("carName").apply();
-                        else {
-                            prefs.edit().putString("car", devices.get(i).getAddress())
-                                    .putString("carName", String.valueOf(devices.get(i).getName())).apply();
+                        if (i == 0) {
+                            prefs.edit().putString("mode", "auto").apply();
+                            askBackground();
+                        } else if (i == n + 1) {
+                            prefs.edit().putString("mode", "off").remove("car").remove("carName").apply();
+                        } else {
+                            BluetoothDevice dev = devices.get(i - 1);
+                            prefs.edit().putString("mode", "manual")
+                                    .putString("car", dev.getAddress())
+                                    .putString("carName", String.valueOf(dev.getName())).apply();
                             askBackground();
                         }
                         refresh();
@@ -238,10 +256,16 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
     private void refresh() {
         boolean has = hasSpot();
         String car = prefs.getString("carName", null);
-        auto.setText(car == null ? "الحفظ التلقائي: اختار سيارتك" : "الحفظ التلقائي: " + car);
-        if (car == null) autoStatus.setText("");
+        String mode = mode();
+        if ("off".equals(mode)) auto.setText("الحفظ التلقائي: متوقف");
+        else if ("auto".equals(mode))
+            auto.setText(car == null ? "الحفظ التلقائي: تعرّف تلقائي" : "الحفظ التلقائي: " + car + " (آخر سيارة)");
+        else auto.setText("الحفظ التلقائي: " + car);
+        if ("off".equals(mode)) autoStatus.setText("");
         else if (Build.VERSION.SDK_INT >= 29 && !has("android.permission.ACCESS_BACKGROUND_LOCATION"))
-            autoStatus.setText("ما راح يشتغل: لازم إذن الموقع \"طوال الوقت\" من إعدادات التطبيق");
+            autoStatus.setText("ما راح يشتغل: لازم إذن الموقع \"طوال الوقت\" من إعدادات التطبيق (اضغط هنا)");
+        else if ("auto".equals(mode) && car == null)
+            autoStatus.setText("اتصل ببلوتوث سيارتك مرة وحدة، وبعدها يتعرف عليها لوحده");
         else autoStatus.setText("يحفظ المكان من ينفصل بلوتوث السيارة");
         save.setEnabled(current != null);
         maps.setVisibility(has ? View.VISIBLE : View.GONE);
