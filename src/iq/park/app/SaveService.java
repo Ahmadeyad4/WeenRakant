@@ -140,6 +140,8 @@ public class SaveService extends Service implements LocationListener, SensorEven
                     .putExtra(Intent.EXTRA_TEXT, shareText(p));
             b.addAction(R.drawable.icon, "شارك", PendingIntent.getActivity(this, 2,
                     Intent.createChooser(send, "شارك مكان السيارة"), fl));
+            if (Family.on(this)) b.addAction(R.drawable.icon, "طمّن أهلك", Family.pending(this, Family.ARRIVED,
+                    Double.parseDouble(p.getString("lat", "0")), Double.parseDouble(p.getString("lon", "0")), 22));
         }
         return b.setSmallIcon(R.drawable.icon).setContentTitle("وين ركنت").setContentText(message)
                 .setContentIntent(open).setAutoCancel(true).build();

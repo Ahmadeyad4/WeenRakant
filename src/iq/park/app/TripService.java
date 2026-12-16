@@ -27,7 +27,7 @@ public class TripService extends Service implements LocationListener, SensorEven
     private float pressure;
     private boolean started, needRef, asked, driving, manual;
     private int fast;
-    private Location prev, stopLoc, bestStop;
+    private Location prev, stopLoc, bestStop, startLoc;
     private long stopStart, lastActive;
 
     static void start(Context c, boolean manual) {
@@ -91,6 +91,10 @@ public class TripService extends Service implements LocationListener, SensorEven
         long now = System.currentTimeMillis();
         float v = speedOf(l);
         prev = l;
+        if (startLoc == null && l.getAccuracy() <= 50 && Family.on(this)) {
+            startLoc = l;
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(4, tripNotice());
+        }
 
         // انجاوب على السؤال (إي أو لا) من الإشعار
         if (asked && !p.contains("cLat")) {
@@ -235,10 +239,13 @@ public class TripService extends Service implements LocationListener, SensorEven
     private Notification tripNotice() {
         channel(this, "trip", "الرحلة", 2, true);
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), 0x04000000);
-        return builder(this, "trip").setSmallIcon(R.drawable.icon).setContentTitle("وين ركنت")
+        Notification.Builder b = builder(this, "trip").setSmallIcon(R.drawable.icon).setContentTitle("وين ركنت")
                 .setContentText("الرحلة شغالة، أسألك إذا وقفت")
                 .setContentIntent(open).setOngoing(true)
-                .addAction(R.drawable.icon, "إيقاف", action(this, ACT_STOP, 13)).build();
+                .addAction(R.drawable.icon, "إيقاف", action(this, ACT_STOP, 13));
+        if (startLoc != null) b.addAction(R.drawable.icon, "طمّن أهلك",
+                Family.pending(this, Family.LEFT, startLoc.getLatitude(), startLoc.getLongitude(), 21));
+        return b.build();
     }
 
     private Notification askNotice() {
