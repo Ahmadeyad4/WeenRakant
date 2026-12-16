@@ -3,7 +3,10 @@ package iq.park.app;
 import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.content.*;
+import android.hardware.*;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 public class CarReceiver extends BroadcastReceiver {
 
@@ -48,6 +51,37 @@ public class CarReceiver extends BroadcastReceiver {
         return score;
     }
 
+    // يسجل ضغط الهواء من تبدأ الرحلة، حتى يعرف الطابق وقت الركن
+    private static void grabPressure(Context c, SharedPreferences p, PendingResult pr) {
+        SensorManager sm = (SensorManager) c.getSystemService(Context.SENSOR_SERVICE);
+        Sensor s = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_PRESSURE);
+        if (s == null) { pr.finish(); return; }
+        Grab g = new Grab(sm, p, pr);
+        sm.registerListener(g, s, SensorManager.SENSOR_DELAY_NORMAL, g.h);
+        g.h.postDelayed(g, 3000);
+    }
+
+    private static class Grab implements SensorEventListener, Runnable {
+        final SensorManager sm; final SharedPreferences p; final PendingResult pr;
+        final Handler h = new Handler(Looper.getMainLooper());
+        boolean done;
+        Grab(SensorManager sm, SharedPreferences p, PendingResult pr) { this.sm = sm; this.p = p; this.pr = pr; }
+        public void onSensorChanged(SensorEvent e) {
+            if (done) return;
+            p.edit().putFloat("pRef", e.values[0]).putLong("pRefTime", System.currentTimeMillis()).apply();
+            end();
+        }
+        public void onAccuracyChanged(Sensor s, int a) {}
+        public void run() { end(); }
+        void end() {
+            if (done) return;
+            done = true;
+            sm.unregisterListener(this);
+            h.removeCallbacks(this);
+            pr.finish();
+        }
+    }
+
     static String nameOf(BluetoothDevice d) {
         try {
             String n = d.getName();
@@ -84,6 +118,7 @@ public class CarReceiver extends BroadcastReceiver {
         Intent service = new Intent(c, SaveService.class);
         if (connected) {
             c.stopService(service);
+            grabPressure(c, p, goAsync());
         } else if (disconnected) {
             try {
                 if (Build.VERSION.SDK_INT >= 26)

@@ -29,7 +29,7 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
     private TextView status, distance;
     private ArrowView arrow;
     private EditText note;
-    private Button save, clear, maps, auto;
+    private Button save, clear, maps, share, auto;
     private TextView autoStatus;
     private Button upd;
     private Updater updater;
@@ -79,11 +79,18 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
         maps = button(root, "افتح بتطبيق الخرائط", new View.OnClickListener() {
             public void onClick(View v) { openMaps(); }
         });
+        share = button(root, "شارك مكان السيارة", new View.OnClickListener() {
+            public void onClick(View v) {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, SaveService.shareText(prefs));
+                startActivity(Intent.createChooser(send, "شارك مكان السيارة"));
+            }
+        });
         clear = button(root, "امسح المكان", new View.OnClickListener() {
             public void onClick(View v) {
                 confirm("تمسح المكان المحفوظ والملاحظة؟", new Runnable() {
                     public void run() {
-                        prefs.edit().remove("lat").remove("lon").remove("acc").remove("time").remove("note").apply();
+                        prefs.edit().remove("lat").remove("lon").remove("acc").remove("time").remove("note").remove("floor").apply();
                         note.setText("");
                         refresh();
                     }
@@ -271,7 +278,7 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
         prefs.edit().putString("lat", String.valueOf(current.getLatitude()))
                 .putString("lon", String.valueOf(current.getLongitude()))
                 .putFloat("acc", current.getAccuracy())
-                .putLong("time", System.currentTimeMillis()).apply();
+                .putLong("time", System.currentTimeMillis()).remove("floor").apply();
         Toast.makeText(this, "انحفظ المكان", Toast.LENGTH_SHORT).show();
         refresh();
     }
@@ -302,6 +309,7 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
         else autoStatus.setText("يحفظ المكان من ينفصل بلوتوث السيارة");
         save.setEnabled(current != null);
         maps.setVisibility(has ? View.VISIBLE : View.GONE);
+        share.setVisibility(has ? View.VISIBLE : View.GONE);
         clear.setVisibility(has ? View.VISIBLE : View.GONE);
 
         if (!allowed()) status.setText("التطبيق يحتاج إذن الموقع الدقيق. اضغط هنا");
@@ -328,6 +336,8 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
                 }
             }
         }
+        String fl = prefs.getString("floor", null);
+        if (has && fl != null) distance.setText(distance.getText() + "\n" + fl);
         arrow.invalidate();
     }
 
