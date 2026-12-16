@@ -130,6 +130,7 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
     @Override protected void onResume() {
         super.onResume();
         startGps();
+        detectBonded();
         Sensor s = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if (s != null) sensors.registerListener(this, s, SensorManager.SENSOR_DELAY_UI);
         refresh();
@@ -179,7 +180,8 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
                 .setItems(names, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int i) {
                         if (i == 0) {
-                            prefs.edit().putString("mode", "auto").apply();
+                            prefs.edit().putString("mode", "auto").remove("car").remove("carName").apply();
+                            detectBonded();
                             askBackground();
                         } else if (i == n + 1) {
                             prefs.edit().putString("mode", "off").remove("car").remove("carName").apply();
@@ -193,6 +195,24 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
                         refresh();
                     }
                 }).show();
+    }
+
+    // يدوّر بين الأجهزة المقترنة: إذا لقى جهاز واحد واضح انه سيارة يعتمده مباشرة
+    private void detectBonded() {
+        if (!"auto".equals(mode()) || prefs.getString("car", null) != null) return;
+        if (Build.VERSION.SDK_INT >= 31 && !has("android.permission.BLUETOOTH_CONNECT")) return;
+        try {
+            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+            if (adapter == null || !adapter.isEnabled()) return;
+            BluetoothDevice found = null;
+            int count = 0;
+            for (BluetoothDevice d : adapter.getBondedDevices()) {
+                if (CarReceiver.carScore(d) == 2) { found = d; count++; }
+            }
+            if (count == 1) prefs.edit().putString("car", found.getAddress())
+                    .putString("carName", CarReceiver.nameOf(found)).apply();
+        } catch (SecurityException e) {
+        }
     }
 
     private void askBackground() {
