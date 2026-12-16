@@ -108,6 +108,9 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
         button(root, "إعدادات طمّن أهلك", new View.OnClickListener() {
             public void onClick(View v) { familySettings(); }
         });
+        button(root, "مشاويري (البيت والعمل)", new View.OnClickListener() {
+            public void onClick(View v) { startActivity(new Intent(MainActivity.this, PlacesActivity.class)); }
+        });
         maps = button(root, "افتح بتطبيق الخرائط", new View.OnClickListener() {
             public void onClick(View v) { openMaps(); }
         });
