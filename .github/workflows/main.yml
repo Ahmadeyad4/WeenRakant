@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,6 +16,8 @@ jobs:
       - name: Build APK
         run: |
           set -e
+          N=${{ github.run_number }}
+          sed -i "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$((100+N))\"/; s/android:versionName=\"[^\"]*\"/android:versionName=\"1.$N\"/" AndroidManifest.xml
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           JAR=$ANDROID_HOME/platforms/android-33/android.jar
           [ -f "$JAR" ] || JAR=$(ls -d $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -1)
@@ -30,3 +34,9 @@ jobs:
         with:
           name: WeenRakant
           path: out/WeenRakant.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ github.run_number }}" out/WeenRakant.apk \
+            --title "v${{ github.run_number }}" --notes "build ${{ github.run_number }}" --latest
