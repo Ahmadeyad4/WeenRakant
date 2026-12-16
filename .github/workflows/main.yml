@@ -1,0 +1,32 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build APK
+        run: |
+          set -e
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          JAR=$ANDROID_HOME/platforms/android-33/android.jar
+          [ -f "$JAR" ] || JAR=$(ls -d $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -1)
+          [ -f park.keystore ] || keytool -genkeypair -keystore park.keystore -storepass parkpark -keypass parkpark -alias park -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Park
+          mkdir -p out/classes out/gen
+          $BT/aapt package -f -m -J out/gen -M AndroidManifest.xml -S res -I $JAR
+          javac -encoding UTF-8 --release 8 -classpath $JAR -d out/classes src/iq/park/app/*.java out/gen/iq/park/app/R.java
+          $BT/d8 --min-api 24 --lib $JAR --output out $(find out/classes -name '*.class')
+          $BT/aapt package -f -M AndroidManifest.xml -S res -I $JAR -F out/unsigned.apk
+          (cd out && zip -qj unsigned.apk classes.dex)
+          $BT/zipalign -f 4 out/unsigned.apk out/aligned.apk
+          $BT/apksigner sign --ks park.keystore --ks-pass pass:parkpark --out out/WeenRakant.apk out/aligned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WeenRakant
+          path: out/WeenRakant.apk
