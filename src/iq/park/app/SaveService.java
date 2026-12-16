@@ -5,6 +5,7 @@ import android.content.*;
 import android.location.*;
 import android.os.*;
 import android.net.Uri;
+import java.io.File;
 import android.hardware.*;
 
 public class SaveService extends Service implements LocationListener, SensorEventListener {
@@ -54,6 +55,15 @@ public class SaveService extends Service implements LocationListener, SensorEven
         String message = "ما گدرت أحدد المكان. افتح التطبيق واحفظه يدوياً";
         boolean saved = false;
         if (best != null && best.getAccuracy() <= 60) {
+            // نفس المكان المحفوظ قبل أقل من 30 دقيقة = تذبذب، نبقي القديم (مع ملاحظته وصورته)
+            SharedPreferences old = getSharedPreferences("park", MODE_PRIVATE);
+            if (old.contains("lat") && System.currentTimeMillis() - old.getLong("time", 0) < 30 * 60 * 1000L) {
+                Location o = new Location("saved");
+                o.setLatitude(Double.parseDouble(old.getString("lat", "0")));
+                o.setLongitude(Double.parseDouble(old.getString("lon", "0")));
+                if (best.distanceTo(o) < Math.max(30f, best.getAccuracy())) { stopSelf(); return; }
+            }
+            new File(getFilesDir(), "photo.jpg").delete();
             String floor = floorText();
             SharedPreferences.Editor ed = getSharedPreferences("park", MODE_PRIVATE).edit()
                     .putString("lat", String.valueOf(best.getLatitude()))
@@ -79,8 +89,9 @@ public class SaveService extends Service implements LocationListener, SensorEven
     }
 
     // الطابق بالتقدير من فرق الضغط عن ضغط بداية الرحلة (يتسجل من يتصل بلوتوث السيارة)
-    private String floorText() {
-        SharedPreferences p = getSharedPreferences("park", MODE_PRIVATE);
+    private String floorText() { return floorFor(getSharedPreferences("park", MODE_PRIVATE), pressure); }
+
+    static String floorFor(SharedPreferences p, float pressure) {
         float ref = p.getFloat("pRef", 0);
         long t = p.getLong("pRefTime", 0);
         if (pressure <= 0 || ref <= 0 || System.currentTimeMillis() - t > 6 * 3600 * 1000L) return null;

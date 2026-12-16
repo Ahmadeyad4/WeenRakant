@@ -118,8 +118,13 @@ public class CarReceiver extends BroadcastReceiver {
         Intent service = new Intent(c, SaveService.class);
         if (connected) {
             c.stopService(service);
+            p.edit().putLong("connTime", System.currentTimeMillis()).apply();
             grabPressure(c, p, goAsync());
+            TripService.start(c, false);
         } else if (disconnected) {
+            c.stopService(new Intent(c, TripService.class));
+            // انفصال سريع بعد الاتصال (أقل من دقيقة) = تذبذب بلوتوث، ما يحفظ
+            if (System.currentTimeMillis() - p.getLong("connTime", 0) < 60000) return;
             try {
                 if (Build.VERSION.SDK_INT >= 26)
                     Context.class.getMethod("startForegroundService", Intent.class).invoke(c, service);
