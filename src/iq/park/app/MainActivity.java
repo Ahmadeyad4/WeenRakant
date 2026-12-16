@@ -31,6 +31,8 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
     private EditText note;
     private Button save, clear, maps, auto;
     private TextView autoStatus;
+    private Button upd;
+    private Updater updater;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -94,6 +96,16 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
         });
         autoStatus = text(root, 14, Color.DKGRAY);
 
+        updater = new Updater(this, new Updater.Progress() {
+            public void on(String t) {
+                upd.setText(t == null ? "التحقق من التحديث" : t);
+                upd.setEnabled(t == null);
+            }
+        });
+        upd = button(root, "التحقق من التحديث", new View.OnClickListener() {
+            public void onClick(View v) { updater.check(true); }
+        });
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(Color.WHITE);
@@ -112,6 +124,7 @@ public class MainActivity extends Activity implements LocationListener, SensorEv
         if (Build.VERSION.SDK_INT >= 31 && !has("android.permission.BLUETOOTH_CONNECT"))
             ask.add("android.permission.BLUETOOTH_CONNECT");
         if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 1);
+        updater.check(false);
     }
 
     @Override protected void onResume() {
