@@ -30,6 +30,9 @@ public class FamilyActivity extends Activity {
         button(root, "وصلت (أرسل موقعي)", new View.OnClickListener() {
             public void onClick(View v) { tellFamily(Family.ARRIVED); }
         });
+        button(root, "راح أتأخر (أرسل موقعي)", new View.OnClickListener() {
+            public void onClick(View v) { tellFamily(Family.LATE); }
+        });
         button(root, "مشاويري (البيت والعمل)", new View.OnClickListener() {
             public void onClick(View v) { startActivity(new Intent(FamilyActivity.this, PlacesActivity.class)); }
         });
@@ -95,8 +98,10 @@ public class FamilyActivity extends Activity {
 
     private void familySettings() {
         final EditText num = new EditText(this);
-        num.setHint("رقم الأهل (فارغ = تختار بواتساب)");
-        num.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+        num.setHint("كل رقم بسطر، مثال  أمي: 07701234567");
+        num.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        num.setMinLines(3);
         num.setText(prefs.getString("famNum", ""));
         final android.widget.CheckBox car = new android.widget.CheckBox(this);
         car.setText("زر \"طمّن أهلك\" بإشعارات السيارة");
@@ -108,7 +113,7 @@ public class FamilyActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("طمّن أهلك").setView(box)
                 .setPositiveButton("حفظ", new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int w) {
-                        prefs.edit().putString("famNum", Family.normalize(num.getText().toString()))
+                        prefs.edit().putString("famNum", num.getText().toString().trim())
                                 .putBoolean("famOn", car.isChecked()).apply();
                     }
                 }).setNegativeButton("إلغاء", null).show();

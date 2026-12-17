@@ -2,11 +2,10 @@ package iq.park.app;
 
 import android.app.PendingIntent;
 import android.content.*;
-import android.net.Uri;
 
 /** طمّن أهلك: يجهز رسالة واتساب بيها الموقع، والإرسال بيد المستخدم */
 final class Family {
-    static final String LEFT = "طلعت", ARRIVED = "وصلت";
+    static final String LEFT = "طلعت", ARRIVED = "وصلت", LATE = "راح أتأخر";
 
     // خيار أزرار الإشعارات (وضع السيارة)، مطفي افتراضياً
     static boolean on(Context c) {
@@ -25,12 +24,14 @@ final class Family {
         return s;
     }
 
-    // بدون رقم: واتساب يخليك تختار المحادثة أو الگروب
+    // يفتح قائمة: منو تبلّغ وبأي طريقة
+    static Intent chooser(Context c, String msg) {
+        return new Intent(c, SendActivity.class).putExtra("msg", msg)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
     static Intent intent(Context c, String word, double lat, double lon) {
-        String num = c.getSharedPreferences("park", Context.MODE_PRIVATE).getString("famNum", "");
-        String msg = word + "، هذا موقعي: https://maps.google.com/?q=" + lat + "," + lon;
-        return new Intent(Intent.ACTION_VIEW,
-                Uri.parse("https://wa.me/" + num + "?text=" + Uri.encode(msg)));
+        return chooser(c, word + "، هذا موقعي: https://maps.google.com/?q=" + lat + "," + lon);
     }
 
     static PendingIntent pending(Context c, String word, double lat, double lon, int req) {

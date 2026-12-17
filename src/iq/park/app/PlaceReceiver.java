@@ -3,7 +3,6 @@ package iq.park.app;
 import android.app.*;
 import android.content.*;
 import android.location.LocationManager;
-import android.net.Uri;
 import android.os.Build;
 
 /** مشاويري: إشعار "نبّه أهلك" من تطلع من مكان محفوظ أو توصله */
@@ -58,19 +57,11 @@ public class PlaceReceiver extends BroadcastReceiver {
         String text = (entering ? "وصلت " : "طلعت من ") + name(c, i);
         String msg = text + "، الموقع: https://maps.google.com/?q="
                 + p.getString(k + "Lat", "0") + "," + p.getString(k + "Lon", "0");
-        String num = p.getString("famNum", "");
-        Intent wa = new Intent(Intent.ACTION_VIEW,
-                Uri.parse("https://wa.me/" + num + "?text=" + Uri.encode(msg)));
-        String sms = num.length() == 0 || num.startsWith("0") ? num : "+" + num;
-        Intent sm = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + sms)).putExtra("sms_body", msg);
-
         TripService.channel(c, "places", "مشاويري", 4, false);
         Notification.Builder b = TripService.builder(c, "places").setSmallIcon(R.drawable.icon)
                 .setContentTitle(text).setContentText("نبّه أهلك").setAutoCancel(true)
-                .addAction(R.drawable.icon, "واتساب",
-                        PendingIntent.getActivity(c, 50 + i, wa, 0x04000000 | 0x08000000))
-                .addAction(R.drawable.icon, "رسالة SMS",
-                        PendingIntent.getActivity(c, 60 + i, sm, 0x04000000 | 0x08000000));
+                .addAction(R.drawable.icon, "نبّه أهلك", PendingIntent.getActivity(c, 50 + i,
+                        Family.chooser(c, msg), 0x04000000 | 0x08000000));
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH);
         ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(10 + i, b.build());
     }
