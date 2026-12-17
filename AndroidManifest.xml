@@ -20,6 +20,8 @@
             </intent-filter>
         </activity>
         <activity android:name=".MainActivity" android:exported="false" android:screenOrientation="portrait"/>
+        <activity android:name=".SendActivity" android:exported="false" android:taskAffinity=""
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <activity android:name=".FamilyActivity" android:exported="false"/>
         <receiver android:name=".CarReceiver" android:exported="true">
             <intent-filter>
